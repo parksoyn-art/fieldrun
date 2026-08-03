@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>필드런 — 훈련 기록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.16.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.16.0/firebase-auth-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.16.0/firebase-firestore-compat.min.js"></script>
+<style>
+  :root{
+    --bg-0:#FFFFFF;
+    --bg-1:#F4F6F8;
+    --line:#E3E7EC;
+    --card:#FFFFFF;
+    --text:#161B22;
+    --muted:#5B6472;
+    --lime:#1FA24A;
+    --lime-soft:#E7F7EC;
+    --lime-dim:#177B39;
+    --blue:#0B79C4;
+    --red:#D8392E;
+    --gold:#B9790C;
+    --ink-on-accent:#0C1710;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg-0);}
+  body{
+    font-family:'Barlow Condensed', sans-serif;
+    color:var(--text);
+    min-height:100vh;
+    background:
+      radial-gradient(1100px 460px at 50% -12%, var(--lime-soft), transparent 60%),
+      linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+  }
+  .wrap{
+    max-width:440px;
+    margin:0 auto;
+    padding:22px 18px 110px;
+    min-height:100vh;
+    position:relative;
+  }
+  h1,h2,.display{
+    font-family:'Anton', sans-serif;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+  }
+  .mono-num{
+    font-family:'Rajdhani', sans-serif;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.3px;
+  }
+  .muted{color:var(--muted);}
+
+  /* 상단 로고 */
+  .brand{
+    display:flex;align-items:center;gap:10px;margin-bottom:20px;
+  }
+  .brand .num{
+    font-family:'Anton',sans-serif;
+    font-size:32px;color:#FFFFFF;
+    background:var(--lime);
+    width:46px;height:46px;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:8px;
+    clip-path:polygon(0 0, 100% 0, 100% 82%, 82% 100%, 0 100%);
+    flex-shrink:0;
+  }
+  .brand .title{font-size:22px;line-height:1;color:var(--text);}
+  .brand .sub{font-size:12px;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;margin-top:2px;}
+
+  /* 버튼 */
+  .btn{
+    width:100%;
+    border:none;
+    border-radius:10px;
+    padding:16px 20px;
+    font-family:'Anton', sans-serif;
+    font-size:19px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    cursor:pointer;
+    transition:transform .08s ease, filter .15s ease;
+    clip-path:polygon(0 0, 100% 0, 100% 100%, 4% 100%);
+  }
+  .btn:active{transform:translateY(2px);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn-primary{background:var(--lime); color:#FFFFFF;}
+  .btn-secondary{background:#FFFFFF;color:var(--text);border:2px solid var(--line);clip-path:none;border-radius:10px;}
+  .btn-danger{background:var(--red); color:#fff;}
+  .btn-outline-blue{background:#FFFFFF;border:2px solid var(--blue);color:var(--blue);clip-path:none;border-radius:10px;}
+  .btn-ghost{background:var(--bg-1);color:var(--text);border:1px solid var(--line);clip-path:none;border-radius:10px;font-size:15px;padding:10px 14px;}
+  .btn-sm{font-size:15px;padding:10px 14px;clip-path:none;border-radius:10px;}
+  .btn-gold{background:var(--gold);color:#fff;}
+
+  /* 카드 */
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px;
+    box-shadow:0 2px 10px rgba(20,30,40,0.04);
+  }
+  .stat-grid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .stat{
+    flex:1;min-width:140px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-left:4px solid var(--lime);
+    border-radius:10px;
+    padding:14px 16px;
+    box-shadow:0 2px 10px rgba(20,30,40,0.04);
+  }
+  .stat.blue{border-left-color:var(--blue);}
+  .stat.gold{border-left-color:var(--gold);}
+  .stat.red{border-left-color:var(--red);}
+  .stat .label{font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-weight:600;font-family:'Barlow Condensed',sans-serif;}
+  .stat .value{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:27px;margin-top:2px;color:var(--text);}
+  .stat .unit{font-size:12px;color:var(--muted);}
+
+  .backbar{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .backbtn{
+    background:#FFFFFF;border:1px solid var(--line);border-radius:8px;
+    width:38px;height:38px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;color:var(--text);
+    box-shadow:0 2px 6px rgba(20,30,40,0.05);
+  }
+  .backbar .t{font-family:'Anton',sans-serif;font-size:18px;letter-spacing:.5px;text-transform:uppercase;color:var(--text);}
+
+  /* 필드(진행바) */
+  .pitch{
+    height:14px;border-radius:8px;overflow:hidden;
+    background:repeating-linear-gradient(90deg,#D8EFDF,#D8EFDF 20px,#C7E8D0 20px,#C7E8D0 40px);
+    position:relative;border:1px solid var(--line);
+  }
+  .pitch .fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--lime-dim), var(--lime));
+    transition:width .3s ease;
+  }
+
+  input[type=number]{
+    width:100%;background:var(--bg-1);border:2px solid var(--line);border-radius:10px;
+    color:var(--text);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:30px;padding:12px 14px;
+    outline:none;
+  }
+  input[type=number]:focus{border-color:var(--lime);}
+
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tab{
+    flex:1;text-align:center;padding:10px 0;border-radius:10px;cursor:pointer;
+    font-family:'Anton',sans-serif;letter-spacing:.5px;font-size:15px;
+    background:#FFFFFF;border:1px solid var(--line);color:var(--muted);
+  }
+  .tab.active{background:var(--lime);color:#FFFFFF;border-color:var(--lime);}
+
+  .hist-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;position:relative;box-shadow:0 2px 10px rgba(20,30,40,0.04);cursor:pointer;}
+  .hist-item:active{background:var(--bg-1);}
+  .hist-item .top{display:flex;justify-content:space-between;align-items:center;padding-right:26px;}
+  .hist-item .date{font-family:'Anton',sans-serif;font-size:16px;letter-spacing:.5px;color:var(--text);}
+  .hist-item .cnt{font-size:12px;color:var(--muted);}
+  .hist-item .row{display:flex;gap:16px;margin-top:8px;flex-wrap:wrap;}
+  .hist-item .row span{font-size:14px;font-weight:600;font-family:'Rajdhani',sans-serif;}
+  .hist-item .del{
+    position:absolute;top:10px;right:10px;
+    width:22px;height:22px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:#FDEDEC;color:var(--red);
+    border:1px solid #F5C7C2;
+    font-size:13px;font-weight:700;line-height:1;cursor:pointer;
+    font-family:'Barlow Condensed',sans-serif;
+    z-index:2;
+  }
+  .hist-item .del:active{background:#F9D5D1;}
+  .del-confirm{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2;}
+  .del-confirm span{
+    width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:700;cursor:pointer;border:1px solid var(--line);
+  }
+  .del-confirm .yes{background:var(--red);color:#fff;border-color:var(--red);}
+  .del-confirm .no{background:#FFFFFF;color:var(--muted);}
+  .del-hint{font-size:11px;color:var(--red);font-weight:700;margin-top:2px;}
+  .run-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(20,30,40,0.04);}
+  .chart-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 2px 10px rgba(20,30,40,0.04);}
+  .chart-title{font-family:'Anton',sans-serif;font-size:15px;letter-spacing:.5px;margin-bottom:10px;color:var(--text);}
+  .leaflet-map{height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--bg-1);z-index:0;}
+  .leaflet-map .leaflet-control-attribution{font-size:9px;}
+  .badge{
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:11px;font-weight:700;letter-spacing:.5px;
+    background:var(--bg-1);color:var(--muted);
+    padding:3px 8px;border-radius:20px;border:1px solid var(--line);
+  }
+
+  .center{text-align:center;}
+  .ball{font-size:54px;display:inline-block;}
+  .msg{font-size:13px;color:var(--muted);margin-top:10px;font-family:'Barlow Condensed',sans-serif;}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+
+<script>
+/* ============ 파이어베이스 설정/초기화 ============ */
+const firebaseConfig = {
+  apiKey: "AIzaSyDd8vk09qWYPbCJfNy2yZlZoLoII3EvikI",
+  authDomain: "fieldrun-c5a48.firebaseapp.com",
+  projectId: "fieldrun-c5a48",
+  storageBucket: "fieldrun-c5a48.firebasestorage.app",
+  messagingSenderId: "40204395716",
+  appId: "1:40204395716:web:00545e8d91d5ccd2c3d591",
+};
+let FIREBASE_READY = false;
+let FIREBASE_INIT_ERROR = null;
+let auth = null, db = null;
+if(typeof firebase === 'undefined'){
+  FIREBASE_INIT_ERROR = 'Firebase SDK가 로드되지 않았어요 (네트워크 문제일 수 있어요).';
+} else {
+  try{
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    try{ db.enablePersistence({synchronizeTabs:true}); }catch(e){ /* 여러 탭/미지원 브라우저면 무시 */ }
+    FIREBASE_READY = true;
+  }catch(e){
+    console.error('Firebase 초기화 실패', e);
+    FIREBASE_INIT_ERROR = (e && e.message) ? e.message : String(e);
+  }
+}
+let unsubscribeRuns = null;
+
+/* ============ 상태 ============ */
+let state = {
+  view: FIREBASE_READY ? 'authLoading' : 'home',
+  user: null,
+  authMode: 'login', // 'login' | 'signup'
+  authError: null,
+  authBusy: false,
+  runs: [],
+  historyTab: 'daily',
+  activityType: 'run', // 'run' | 'walk'
+  manualMode: false,
+  paused: false,
+  elapsed: 0,
+  gpsDistanceKm: 0,
+  gpsStatus: 'idle', // idle | requesting | watching | failed
+  gpsError: null,
+  confirmDistance: '',
+  lastRun: null,
+  saving: false,
+  savedMsg: '',
+  pendingDeleteKey: null,
+  detailKey: null,
+  syncError: null,
+};
+let accumulatedSec = 0, segmentStart = null, timerInterval = null, watchId = null, lastPos = null, pathPoints = [];
+
+/* ============ 저장소 ============
+   로그인 상태면 Firestore(계정별 클라우드 저장), 아니면 localStorage(이 기기 전용). */
+const STORE_KEY = 'pitchRunRecords';
+function loadRuns(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    arr.sort((a,b)=>b.ts-a.ts);
+    return arr;
+  }catch(e){ return []; }
+}
+function saveRunToStore(run){
+  const arr = loadRuns();
+  arr.unshift(run);
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(arr)); }catch(e){}
+}
+function userRunsRef(){
+  return db.collection('users').doc(state.user.uid).collection('runs');
+}
+function subscribeRuns(){
+  if(!FIREBASE_READY || !state.user) return;
+  if(unsubscribeRuns) unsubscribeRuns();
+  unsubscribeRuns = userRunsRef().onSnapshot((snap)=>{
+    const runs = [];
+    snap.forEach(d=> runs.push(d.data()));
+    runs.sort((a,b)=>b.ts-a.ts);
+    state.runs = runs;
+    state.syncError = null;
+    render();
+  }, (err)=>{
+    console.error('동기화 오류', err);
+    state.syncError = (err && err.message) ? err.message : String(err);
+    render();
+  });
+}
+async function persistRun(run){
+  if(FIREBASE_READY && state.user){
+    try{ await userRunsRef().doc(String(run.ts)).set(run); return; }
+    catch(e){ console.error('클라우드 저장 실패', e); }
+  }
+  saveRunToStore(run);
+}
+async function deleteRunsByKey(key){
+  const toDelete = state.historyTab==='daily'
+    ? state.runs.filter(r=>r.dateISO===key)
+    : state.runs.filter(r=> weekKey(new Date(r.ts)).key===key);
+  if(FIREBASE_READY && state.user){
+    try{
+      const batch = db.batch();
+      toDelete.forEach(r=> batch.delete(userRunsRef().doc(String(r.ts))));
+      await batch.commit();
+      return;
+    }catch(e){ console.error('삭제 실패', e); }
+  }
+  const toDeleteTs = new Set(toDelete.map(r=>r.ts));
+  state.runs = state.runs.filter(r=> !toDeleteTs.has(r.ts));
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state.runs)); }catch(e){}
+}
+
+/* ============ 로그인/회원가입 ============ */
+function authErrorMessage(err){
+  const code = err && err.code;
+  const map = {
+    'auth/invalid-email': '이메일 형식이 올바르지 않아요.',
+    'auth/user-not-found': '가입되지 않은 이메일이에요.',
+    'auth/wrong-password': '비밀번호가 틀렸어요.',
+    'auth/invalid-credential': '이메일 또는 비밀번호가 틀렸어요.',
+    'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인 해주세요.',
+    'auth/weak-password': '비밀번호는 6자 이상이어야 해요.',
+    'auth/too-many-requests': '시도가 너무 많아요. 잠시 후 다시 시도해주세요.',
+    'auth/network-request-failed': '네트워크 연결을 확인해주세요.',
+  };
+  return map[code] || (err && err.message) || '알 수 없는 오류가 발생했어요.';
+}
+function setAuthMode(mode){ state.authMode = mode; state.authError = null; render(); }
+async function doSignUp(email, password){
+  if(!email || !password || state.authBusy) return;
+  state.authBusy = true; state.authError = null; render();
+  try{
+    await auth.createUserWithEmailAndPassword(email.trim(), password);
+  }catch(e){
+    state.authError = authErrorMessage(e);
+  }
+  state.authBusy = false; render();
+}
+async function doLogIn(email, password){
+  if(!email || !password || state.authBusy) return;
+  state.authBusy = true; state.authError = null; render();
+  try{
+    await auth.signInWithEmailAndPassword(email.trim(), password);
+  }catch(e){
+    state.authError = authErrorMessage(e);
+  }
+  state.authBusy = false; render();
+}
+function submitAuthForm(){
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+  if(state.authMode==='login') doLogIn(email, password);
+  else doSignUp(email, password);
+}
+async function doLogOut(){
+  if(unsubscribeRuns){ unsubscribeRuns(); unsubscribeRuns=null; }
+  try{ await auth.signOut(); }catch(e){}
+  state.runs = loadRuns();
+  state.view = 'login';
+  render();
+}
+if(FIREBASE_READY){
+  auth.onAuthStateChanged((user)=>{
+    state.user = user;
+    if(user){
+      subscribeRuns();
+      if(state.view==='authLoading' || state.view==='login') state.view = 'home';
+    } else {
+      if(unsubscribeRuns){ unsubscribeRuns(); unsubscribeRuns=null; }
+      state.runs = loadRuns();
+      state.view = 'login';
+    }
+    render();
+  });
+}
+
+/* ============ 유틸 ============ */
+function haversineKm(a,b){
+  const R=6371;
+  const dLat=(b.lat-a.lat)*Math.PI/180, dLon=(b.lon-a.lon)*Math.PI/180;
+  const lat1=a.lat*Math.PI/180, lat2=b.lat*Math.PI/180;
+  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+  return R*2*Math.asin(Math.sqrt(h));
+}
+function fmtClock(sec){
+  const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=Math.floor(sec%60);
+  const p=n=>String(n).padStart(2,'0');
+  return h>0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+function fmtPace(minPerKm){
+  if(!isFinite(minPerKm)||minPerKm<=0) return '-';
+  const m=Math.floor(minPerKm), s=Math.round((minPerKm-m)*60);
+  return `${m}'${String(s).padStart(2,'0')}"`;
+}
+function isoDate(d){ return d.toISOString().slice(0,10); }
+function weekKey(d){
+  const date=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=(date.getUTCDay()+6)%7;
+  date.setUTCDate(date.getUTCDate()-day);
+  const monday=new Date(date), sunday=new Date(date);
+  sunday.setUTCDate(sunday.getUTCDate()+6);
+  return { key:isoDate(monday), label:`${monday.getMonth()+1}/${monday.getDate()} - ${sunday.getMonth()+1}/${sunday.getDate()}` };
+}
+function esc(s){ return String(s); }
+
+/* ============ 타이머 / GPS ============ */
+function tick(){
+  state.elapsed = accumulatedSec + (Date.now()-segmentStart)/1000;
+  renderTick();
+}
+function startTimer(){
+  accumulatedSec = 0;
+  segmentStart = Date.now();
+  state.elapsed = 0;
+  timerInterval = setInterval(tick, 250);
+}
+function stopTimer(){ clearInterval(timerInterval); }
+
+function geoErrorMessage(err){
+  if(!err) return '위치 정보를 가져오지 못했어요.';
+  if(err.code===1) return '위치 권한이 꺼져있어요. 브라우저 주소창 옆 권한 아이콘에서 위치를 허용해주세요.';
+  if(err.code===2) return '위치 신호를 찾을 수 없어요. 실외로 나가서 다시 시도해보세요.';
+  if(err.code===3) return '위치를 찾는데 시간이 너무 걸려요. 다시 시도해주세요.';
+  return '위치 정보를 가져오지 못했어요.';
+}
+function beginWatch(){
+  watchId = navigator.geolocation.watchPosition(
+    (pos)=>{
+      state.gpsStatus='watching'; state.gpsError=null;
+      const cur={lat:pos.coords.latitude, lon:pos.coords.longitude};
+      if(lastPos){
+        const d = haversineKm(lastPos, cur);
+        if(d < 0.2){
+          state.gpsDistanceKm += d;
+          pathPoints.push(cur);
+        }
+      } else {
+        pathPoints.push(cur);
+      }
+      lastPos = cur;
+      render();
+    },
+    (err)=>{ state.gpsError=geoErrorMessage(err); state.gpsStatus='failed'; render(); },
+    { enableHighAccuracy:true, maximumAge:2000, timeout:15000 }
+  );
+}
+function startGPS(){
+  if(!('geolocation' in navigator)){
+    state.gpsError='이 기기/브라우저는 위치 기능을 지원하지 않아요.';
+    state.gpsStatus='failed'; render(); return;
+  }
+  state.gpsDistanceKm=0; state.gpsError=null; state.gpsStatus='requesting'; lastPos=null; pathPoints=[];
+  render();
+  navigator.geolocation.getCurrentPosition(
+    (pos)=>{
+      lastPos={lat:pos.coords.latitude, lon:pos.coords.longitude};
+      state.gpsStatus='watching'; render();
+      beginWatch();
+    },
+    (err)=>{ state.gpsError=geoErrorMessage(err); state.gpsStatus='failed'; render(); },
+    { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+  );
+}
+function stopGPS(){
+  if(watchId!=null){ navigator.geolocation.clearWatch(watchId); watchId=null; }
+}
+function retryGPS(){ stopGPS(); startGPS(); }
+function resumeGPS(){
+  if(!('geolocation' in navigator)){
+    state.gpsError='이 기기/브라우저는 위치 기능을 지원하지 않아요.';
+    state.gpsStatus='failed'; render(); return;
+  }
+  state.gpsError=null; state.gpsStatus='requesting'; lastPos=null;
+  render();
+  navigator.geolocation.getCurrentPosition(
+    (pos)=>{
+      lastPos={lat:pos.coords.latitude, lon:pos.coords.longitude};
+      state.gpsStatus='watching'; render();
+      beginWatch();
+    },
+    (err)=>{ state.gpsError=geoErrorMessage(err); state.gpsStatus='failed'; render(); },
+    { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+  );
+}
+
+/* ============ 플로우 ============ */
+function goHome(){
+  stopTimer(); stopGPS();
+  state.view='home'; state.elapsed=0; state.gpsDistanceKm=0; state.confirmDistance='';
+  state.manualMode=false; state.gpsError=null; state.gpsStatus='idle'; state.savedMsg='';
+  state.paused=false;
+  render();
+}
+function setActivityType(t){ state.activityType = t; render(); }
+function handleStart(useManual){
+  state.manualMode = useManual;
+  state.gpsError = null;
+  state.paused = false;
+  state.view = 'running';
+  startTimer();
+  if(!useManual) startGPS();
+  render();
+}
+function switchToManual(){
+  state.manualMode = true; stopGPS(); render();
+}
+function pauseRun(){
+  if(state.paused) return;
+  clearInterval(timerInterval);
+  accumulatedSec += (Date.now()-segmentStart)/1000;
+  state.elapsed = accumulatedSec;
+  state.paused = true;
+  if(!state.manualMode) stopGPS();
+  render();
+}
+function resumeRun(){
+  if(!state.paused) return;
+  segmentStart = Date.now();
+  state.paused = false;
+  timerInterval = setInterval(tick, 250);
+  if(!state.manualMode) resumeGPS();
+  render();
+}
+function handleStop(){
+  stopTimer(); stopGPS();
+  const dist = state.manualMode ? 0 : Math.round(state.gpsDistanceKm*100)/100;
+  state.confirmDistance = dist>0 ? String(dist) : '';
+  state.view='confirm';
+  render();
+}
+function setConfirmDistance(v){ state.confirmDistance = v; render(); }
+function downsamplePath(points, maxPoints){
+  if(!points || points.length<=maxPoints) return points ? points.map(p=>({lat:+p.lat.toFixed(6), lon:+p.lon.toFixed(6)})) : [];
+  const step = points.length / maxPoints;
+  const out = [];
+  for(let i=0;i<maxPoints;i++){
+    const p = points[Math.floor(i*step)];
+    out.push({lat:+p.lat.toFixed(6), lon:+p.lon.toFixed(6)});
+  }
+  out.push({lat:+points[points.length-1].lat.toFixed(6), lon:+points[points.length-1].lon.toFixed(6)});
+  return out;
+}
+async function handleConfirmSave(){
+  const distanceKm = parseFloat(state.confirmDistance);
+  if(!distanceKm || distanceKm<=0 || state.saving) return;
+  state.saving = true; render();
+  const durationSec = Math.max(1, Math.round(state.elapsed));
+  const avgPaceMinKm = durationSec/60/distanceKm;
+  const avgSpeedKmh = distanceKm/(durationSec/3600);
+  const now = new Date();
+  const path = (!state.manualMode && pathPoints.length>1) ? downsamplePath(pathPoints, 200) : null;
+  const run = { ts: now.getTime(), dateISO: isoDate(now), distanceKm, durationSec, avgPaceMinKm, avgSpeedKmh, type: state.activityType, path };
+  try{ await persistRun(run); }catch(e){}
+  state.runs = loadRuns();
+  state.lastRun = run;
+  state.saving = false;
+  state.view = 'result';
+  render();
+}
+
+/* ============ 지도(경로) / 그래프 SVG 생성 ============ */
+function routeMapSvg(points, w, h){
+  if(!points || points.length<2){
+    return `<div class="card center muted" style="padding:30px 10px;">경로 데이터가 없어요</div>`;
+  }
+  const lats = points.map(p=>p.lat), lons = points.map(p=>p.lon);
+  const minLat=Math.min(...lats), maxLat=Math.max(...lats);
+  const minLon=Math.min(...lons), maxLon=Math.max(...lons);
+  const pad = 22;
+  const latSpan = Math.max(maxLat-minLat, 0.0001);
+  // 위도 보정(경도는 위도에 따라 폭이 달라짐)
+  const midLat = (minLat+maxLat)/2 * Math.PI/180;
+  const lonSpan = Math.max((maxLon-minLon) * Math.cos(midLat), 0.0001);
+  const spanRatio = lonSpan/latSpan;
+  const availW = w-pad*2, availH = h-pad*2;
+  let scaleX, scaleY;
+  if(spanRatio > availW/availH){ scaleX = availW/lonSpan; scaleY = scaleX; }
+  else { scaleY = availH/latSpan; scaleX = scaleY; }
+  const toXY = (p)=>{
+    const x = pad + ((p.lon-minLon)*Math.cos(midLat)) * scaleX + (availW - lonSpan*scaleX)/2;
+    const y = pad + (maxLat-p.lat) * scaleY + (availH - latSpan*scaleY)/2;
+    return [x.toFixed(1), y.toFixed(1)];
+  };
+  const pts = points.map(toXY);
+  const d = pts.map((p,i)=> (i===0?'M':'L')+p[0]+','+p[1]).join(' ');
+  const [sx,sy] = pts[0];
+  const [ex,ey] = pts[pts.length-1];
+  return `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;border-radius:12px;background:#F4F6F8;border:1px solid var(--line);">
+      <path d="${d}" fill="none" stroke="#1FA24A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${sx}" cy="${sy}" r="6" fill="#0B79C4" stroke="#fff" stroke-width="2"/>
+      <circle cx="${ex}" cy="${ey}" r="6" fill="#D8392E" stroke="#fff" stroke-width="2"/>
+    </svg>`;
+}
+function lineChartSvg(series, opts){
+  const {w=340,h=180,color='#1FA24A',fmt=(v)=>v, unit=''} = opts||{};
+  if(!series || series.length===0){
+    return `<div class="center muted" style="padding:20px;">기록이 더 쌓이면 그래프가 보여요</div>`;
+  }
+  if(series.length===1){
+    return `<div class="center muted" style="padding:20px;">최소 2개 이상의 기록이 있어야 그래프가 그려져요</div>`;
+  }
+  const vals = series.map(s=>s.value);
+  let minV = Math.min(...vals), maxV = Math.max(...vals);
+  if(minV===maxV){ minV -= 1; maxV += 1; }
+  const padL=40, padR=16, padT=16, padB=28;
+  const availW = w-padL-padR, availH = h-padT-padB;
+  const stepX = series.length>1 ? availW/(series.length-1) : 0;
+  const toXY = (v,i)=>{
+    const x = padL + i*stepX;
+    const y = padT + availH - ((v-minV)/(maxV-minV))*availH;
+    return [x.toFixed(1), y.toFixed(1)];
+  };
+  const pts = series.map((s,i)=>toXY(s.value,i));
+  const d = pts.map((p,i)=>(i===0?'M':'L')+p[0]+','+p[1]).join(' ');
+  const dots = pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${color}"/>`).join('');
+  const labels = series.map((s,i)=>{
+    if(series.length>7 && i%Math.ceil(series.length/6)!==0 && i!==series.length-1) return '';
+    const [x] = toXY(s.value,i);
+    return `<text x="${x}" y="${h-8}" font-size="10" fill="#5B6472" text-anchor="middle" font-family="Barlow Condensed, sans-serif">${s.label}</text>`;
+  }).join('');
+  const gridY = [0,0.5,1].map(f=>{
+    const y = padT + availH*(1-f);
+    const val = minV + (maxV-minV)*f;
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w-padR}" y2="${y.toFixed(1)}" stroke="#E3E7EC" stroke-width="1"/>
+      <text x="${padL-6}" y="${(y+3).toFixed(1)}" font-size="10" fill="#5B6472" text-anchor="end" font-family="Barlow Condensed, sans-serif">${fmt(val)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+    ${gridY}
+    <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+    ${labels}
+  </svg>`;
+}
+
+/* ============ 결과 이미지 (다크 스포츠 스코어보드 스타일) ============ */
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function drawRouteCanvas(ctx, points, x, y, w, h){
+  ctx.save();
+  ctx.fillStyle='#F4F6F8';
+  roundRect(ctx,x,y,w,h,14); ctx.fill();
+  ctx.strokeStyle='#E3E7EC'; ctx.lineWidth=1.5;
+  roundRect(ctx,x,y,w,h,14); ctx.stroke();
+  ctx.beginPath(); roundRect(ctx,x,y,w,h,14); ctx.clip();
+
+  const lats = points.map(p=>p.lat), lons = points.map(p=>p.lon);
+  const minLat=Math.min(...lats), maxLat=Math.max(...lats);
+  const minLon=Math.min(...lons), maxLon=Math.max(...lons);
+  const pad = 24;
+  const latSpan = Math.max(maxLat-minLat, 0.0001);
+  const midLat = (minLat+maxLat)/2 * Math.PI/180;
+  const lonSpan = Math.max((maxLon-minLon) * Math.cos(midLat), 0.0001);
+  const spanRatio = lonSpan/latSpan;
+  const availW = w-pad*2, availH = h-pad*2;
+  let scale;
+  if(spanRatio > availW/availH) scale = availW/lonSpan; else scale = availH/latSpan;
+  const toXY = (p)=>{
+    const px = x + pad + ((p.lon-minLon)*Math.cos(midLat))*scale + (availW-lonSpan*scale)/2;
+    const py = y + pad + (maxLat-p.lat)*scale + (availH-latSpan*scale)/2;
+    return [px,py];
+  };
+  ctx.strokeStyle='#1FA24A'; ctx.lineWidth=4; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath();
+  points.forEach((p,i)=>{ const [px,py]=toXY(p); if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+  ctx.stroke();
+  const [sx,sy]=toXY(points[0]);
+  const [ex,ey]=toXY(points[points.length-1]);
+  ctx.fillStyle='#0B79C4'; ctx.beginPath(); ctx.arc(sx,sy,7,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#D8392E'; ctx.beginPath(); ctx.arc(ex,ey,7,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  ctx.restore();
+}
+function saveResultImage(runArg){
+  const run = runArg || state.lastRun; if(!run) return;
+  const hasMap = run.path && run.path.length>1;
+  const canvas = document.createElement('canvas');
+  const W=800, H = hasMap ? 1260 : 1000;
+  canvas.width=W; canvas.height=H;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#FFFFFF'); grad.addColorStop(1,'#F4F6F8');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+  const glow = ctx.createRadialGradient(W/2,0,50,W/2,0,500);
+  glow.addColorStop(0,'rgba(31,162,74,0.12)'); glow.addColorStop(1,'rgba(31,162,74,0)');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,W,600);
+
+  ctx.fillStyle='#FFFFFF';
+  roundRect(ctx,50,90,W-100,H-180,20); ctx.fill();
+  ctx.strokeStyle='#E3E7EC'; ctx.lineWidth=2;
+  roundRect(ctx,50,90,W-100,H-180,20); ctx.stroke();
+
+  const typeText = run.type==='walk' ? '걷기 훈련' : '달리기 훈련';
+  ctx.textAlign='center';
+  ctx.fillStyle='#1FA24A';
+  ctx.font='400 26px Anton, sans-serif';
+  ctx.fillText(typeText, W/2, 150);
+
+  ctx.fillStyle='#161B22';
+  ctx.font='400 46px Anton, sans-serif';
+  ctx.fillText('필드런', W/2, 200);
+
+  ctx.font='500 22px "Barlow Condensed", sans-serif';
+  ctx.fillStyle='#5B6472';
+  const dateStr = new Date(run.ts).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+  ctx.fillText(dateStr, W/2, 235);
+
+  let y = 280;
+  if(hasMap){
+    drawRouteCanvas(ctx, run.path, 100, y, W-200, 260);
+    y += 260+24;
+  }
+
+  const rows = [
+    ['거리', `${run.distanceKm.toFixed(2)} km`, '#1FA24A'],
+    ['시간', fmtClock(run.durationSec), '#0B79C4'],
+    ['평균 페이스', `${fmtPace(run.avgPaceMinKm)} /km`, '#B9790C'],
+    ['평균 속도', `${run.avgSpeedKmh.toFixed(1)} km/h`, '#D8392E'],
+  ];
+  rows.forEach(([ko,val,color])=>{
+    const bx=100, by=y, bw=W-200, bh=115;
+    ctx.fillStyle='#F4F6F8';
+    roundRect(ctx,bx,by,bw,bh,14); ctx.fill();
+    ctx.fillStyle=color; ctx.fillRect(bx,by,6,bh);
+    ctx.textAlign='left';
+    ctx.fillStyle='#5B6472';
+    ctx.font='600 18px "Barlow Condensed", sans-serif';
+    ctx.fillText(ko, bx+28, by+38);
+    ctx.fillStyle='#161B22';
+    ctx.font='600 40px Rajdhani, sans-serif';
+    ctx.fillText(val, bx+28, by+88);
+    y += bh+18;
+  });
+
+  ctx.textAlign='center';
+  ctx.font='500 20px "Barlow Condensed", sans-serif';
+  ctx.fillStyle='#5B6472';
+  ctx.fillText('오늘도 잘 훈련했어요 · 다음에도 화이팅', W/2, H-55);
+
+  canvas.toBlob(async (blob)=>{
+    if(!blob) return;
+    const file = new File([blob], `pitchrun_${run.dateISO}.png`, {type:'image/png'});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file], title:'필드런'});
+        state.savedMsg='공유 창에서 "사진에 저장"을 눌러주세요 📸';
+        render();
+        return;
+      }catch(e){}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download=`pitchrun_${run.dateISO}.png`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    state.savedMsg='이미지가 다운로드 되었어요 📥';
+    render();
+  }, 'image/png');
+}
+
+function saveResultImageByTs(ts){
+  const run = state.runs.find(r=>r.ts===ts);
+  if(run) saveResultImage(run);
+}
+
+/* ============ 실제 지도 (OpenStreetMap + Leaflet, 무료·API 키 불필요) ============ */
+function mapPlaceholder(ts, path){
+  if(!path || path.length<2) return null;
+  return `<div id="map-${ts}" class="leaflet-map" data-path='${JSON.stringify(path)}'></div>`;
+}
+function initLeafletMaps(){
+  if(typeof L === 'undefined') return; // CDN 로딩 전이거나 네트워크가 막힌 경우
+  document.querySelectorAll('.leaflet-map').forEach(el=>{
+    if(el.dataset.inited) return;
+    el.dataset.inited = '1';
+    let path;
+    try{ path = JSON.parse(el.getAttribute('data-path')); }catch(e){ return; }
+    if(!path || path.length<2) return;
+    try{
+      const map = L.map(el, { zoomControl:false, attributionControl:true, dragging:true, scrollWheelZoom:false });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom:19,
+        attribution:'© OpenStreetMap'
+      }).addTo(map);
+      const latlngs = path.map(p=>[p.lat,p.lon]);
+      const poly = L.polyline(latlngs, {color:'#1FA24A', weight:4, lineCap:'round', lineJoin:'round'}).addTo(map);
+      map.fitBounds(poly.getBounds(), {padding:[24,24]});
+      L.circleMarker(latlngs[0], {radius:7, color:'#fff', weight:2, fillColor:'#0B79C4', fillOpacity:1}).addTo(map);
+      L.circleMarker(latlngs[latlngs.length-1], {radius:7, color:'#fff', weight:2, fillColor:'#D8392E', fillOpacity:1}).addTo(map);
+    }catch(e){ /* 지도 초기화 실패 시 조용히 무시 */ }
+  });
+}
+
+/* ============ 히스토리 집계 ============ */
+function groupDaily(){
+  const map={};
+  state.runs.forEach(r=>{ (map[r.dateISO] ||= []).push(r); });
+  return Object.entries(map).sort((a,b)=> a[0]<b[0]?1:-1).map(([date,list])=>({
+    key:date, label:date,
+    dist:list.reduce((s,r)=>s+r.distanceKm,0),
+    dur:list.reduce((s,r)=>s+r.durationSec,0),
+    count:list.length,
+    runCount:list.filter(r=>r.type!=='walk').length,
+    walkCount:list.filter(r=>r.type==='walk').length,
+  }));
+}
+function groupWeekly(){
+  const map={};
+  state.runs.forEach(r=>{
+    const {key,label}=weekKey(new Date(r.ts));
+    (map[key] ||= {list:[],label}).list.push(r);
+  });
+  return Object.entries(map).sort((a,b)=> a[0]<b[0]?1:-1).map(([key,{list,label}])=>({
+    key, label,
+    dist:list.reduce((s,r)=>s+r.distanceKm,0),
+    dur:list.reduce((s,r)=>s+r.durationSec,0),
+    count:list.length,
+    runCount:list.filter(r=>r.type!=='walk').length,
+    walkCount:list.filter(r=>r.type==='walk').length,
+  }));
+}
+function setHistoryTab(t){ state.historyTab=t; state.pendingDeleteKey=null; render(); }
+function askDeleteGroup(key){
+  state.pendingDeleteKey = (state.pendingDeleteKey===key) ? null : key;
+  render();
+}
+async function confirmDeleteGroup(key){
+  await deleteRunsByKey(key);
+  state.pendingDeleteKey = null;
+  render();
+}
+
+/* ============ 렌더 ============ */
+function backBar(title, onClick){
+  return `<div class="backbar">
+    <div class="backbtn" onclick="${onClick}">←</div>
+    ${title?`<div class="t">${title}</div>`:''}
+  </div>`;
+}
+
+function renderAuthLoading(){
+  return `
+    <div class="brand">
+      <div class="num">9</div>
+      <div>
+        <div class="title">필드런</div>
+        <div class="sub">훈련 기록</div>
+      </div>
+    </div>
+    <div class="center muted" style="margin-top:60px;">불러오는 중...</div>
+  `;
+}
+function renderLogin(){
+  return `
+    <div class="brand">
+      <div class="num">9</div>
+      <div>
+        <div class="title">필드런</div>
+        <div class="sub">훈련 기록</div>
+      </div>
+    </div>
+    <div class="tabs" style="margin-bottom:16px;">
+      <div class="tab ${state.authMode==='login'?'active':''}" onclick="setAuthMode('login')">로그인</div>
+      <div class="tab ${state.authMode==='signup'?'active':''}" onclick="setAuthMode('signup')">회원가입</div>
+    </div>
+    <div class="card">
+      <div style="font-family:'Anton',sans-serif;font-size:15px;margin-bottom:10px;">이메일</div>
+      <input type="email" id="authEmail" placeholder="you@example.com" autocapitalize="off" autocomplete="username"
+        style="width:100%;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:18px;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg-1);color:var(--text);outline:none;margin-bottom:12px;box-sizing:border-box;" />
+      <div style="font-family:'Anton',sans-serif;font-size:15px;margin-bottom:10px;">비밀번호</div>
+      <input type="password" id="authPassword" placeholder="6자 이상" autocomplete="${state.authMode==='login'?'current-password':'new-password'}"
+        style="width:100%;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:18px;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg-1);color:var(--text);outline:none;margin-bottom:6px;box-sizing:border-box;" />
+      ${state.authError?`<div class="msg" style="color:var(--red);margin-bottom:6px;">${state.authError}</div>`:''}
+      <button class="btn btn-primary" style="margin-top:8px;" ${state.authBusy?'disabled':''} onclick="submitAuthForm()">
+        ${state.authBusy ? '처리 중...' : (state.authMode==='login' ? '로그인' : '회원가입')}
+      </button>
+      <div class="msg center">${state.authMode==='login' ? '계정이 없으면 회원가입 탭을 눌러주세요.' : '가입하면 자동으로 로그인돼요.'}</div>
+    </div>
+  `;
+}
+function renderHome(){
+  const todayISO = isoDate(new Date());
+  const todayRuns = state.runs.filter(r=>r.dateISO===todayISO);
+  const todayDist = todayRuns.reduce((s,r)=>s+r.distanceKm,0);
+  const todayDur = todayRuns.reduce((s,r)=>s+r.durationSec,0);
+  return `
+    <div class="brand">
+      <div class="num">9</div>
+      <div>
+        <div class="title">필드런</div>
+        <div class="sub">훈련 기록</div>
+      </div>
+    </div>
+    ${(FIREBASE_READY && state.user)
+      ? `<div class="badge" style="margin-bottom:16px;cursor:pointer;" onclick="doLogOut()">☁️ ${state.user.email} · 로그아웃</div>`
+      : ''}
+
+    <div class="stat-grid">
+      <div class="stat"><div class="label">오늘 거리</div><div class="value mono-num">${todayDist.toFixed(2)}<span class="unit"> km</span></div></div>
+      <div class="stat blue"><div class="label">오늘 시간</div><div class="value mono-num">${fmtClock(todayDur)}</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div style="font-family:'Anton',sans-serif;font-size:15px;letter-spacing:.5px;margin-bottom:10px;">운동 종류</div>
+      <div class="tabs" style="margin-bottom:16px;">
+        <div class="tab ${state.activityType==='run'?'active':''}" onclick="setActivityType('run')">🏃 달리기</div>
+        <div class="tab ${state.activityType==='walk'?'active':''}" onclick="setActivityType('walk')">🚶 걷기</div>
+      </div>
+      <div style="font-family:'Anton',sans-serif;font-size:15px;letter-spacing:.5px;margin-bottom:12px;">측정 방법</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-primary" onclick="handleStart(false)">▶ GPS 자동 측정 시작</button>
+        <button class="btn btn-secondary" onclick="handleStart(true)">거리 직접 입력</button>
+      </div>
+      <div class="msg center">GPS는 야외에서 더 정확해요</div>
+    </div>
+
+    <button class="btn btn-outline-blue" onclick="state.view='history'; render();">기록 보기</button>
+  `;
+}
+
+function renderRunning(){
+  const bounce = !state.paused && Math.floor(state.elapsed)%2===0;
+  const typeLabel = state.activityType==='walk' ? '🚶 걷기' : '🏃 달리기';
+  const liveAvgPace = (!state.manualMode && state.gpsDistanceKm>0)
+    ? fmtPace((state.elapsed/60)/state.gpsDistanceKm) : '-';
+  let gpsBlock = '';
+  if(!state.manualMode){
+    const statusText = state.paused ? '⏸ 일시정지됨'
+      : state.gpsStatus==='watching' ? '📡 신호 양호 · 측정 중'
+      : state.gpsStatus==='requesting' ? '📡 위치 찾는 중... 권한 팝업이 뜨면 허용해주세요'
+      : state.gpsStatus==='failed' ? '📡 측정 불가' : '📡 대기중';
+    const statusColor = state.paused ? 'var(--gold)' : state.gpsStatus==='watching' ? 'var(--lime)' : state.gpsStatus==='failed' ? 'var(--red)' : 'var(--gold)';
+    gpsBlock = `
+      <div class="card" style="margin-bottom:18px;">
+        <div class="mono-num" style="font-size:34px;color:var(--text);">${state.gpsDistanceKm.toFixed(2)} <span style="font-size:16px;color:var(--muted);">km</span></div>
+        <div style="font-size:12px;font-weight:700;color:${statusColor};margin-top:2px;">${statusText}</div>
+        ${state.gpsError?`<div class="msg" style="color:var(--red);">${state.gpsError}</div>`:''}
+        ${(state.gpsStatus==='failed' && !state.paused)?`
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button class="btn btn-ghost" style="flex:1;" onclick="retryGPS()">다시 시도</button>
+            <button class="btn btn-ghost" style="flex:1;color:var(--blue);border-color:var(--blue);" onclick="switchToManual()">직접 입력으로</button>
+          </div>`:''}
+        <div class="pitch" style="margin-top:12px;"><div class="fill" style="width:${Math.min(100, state.gpsDistanceKm/2*100)}%;"></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);">
+          <span class="muted" style="font-size:13px;font-weight:600;">평균 페이스</span>
+          <span class="mono-num" style="font-size:16px;color:var(--text);">${liveAvgPace}${liveAvgPace!=='-'?' /km':''}</span>
+        </div>
+      </div>`;
+  } else {
+    gpsBlock = `<div class="card center muted" style="margin-bottom:18px;">직접 입력 모드예요. 종료 후 거리를 입력해요.</div>`;
+  }
+  return `
+    ${backBar('', 'cancelRunConfirm()')}
+    <div class="center">
+      <div class="badge" style="margin-bottom:8px;">${typeLabel}</div>
+      <div>
+        <div class="ball" style="transform:translateY(${bounce?'-6px':'0'}) rotate(${bounce?'-10deg':'6deg'});transition:transform .3s;opacity:${state.paused?0.4:1};">⚽</div>
+      </div>
+      <div class="mono-num" style="font-size:54px;color:${state.paused?'var(--muted)':'var(--lime)'};margin-top:4px;">${fmtClock(state.elapsed)}</div>
+      <div class="muted" style="margin-bottom:18px;font-weight:600;">${state.paused?'일시정지 중이에요':'훈련 중이에요'}</div>
+      ${gpsBlock}
+      <div style="display:flex;gap:10px;">
+        ${state.paused
+          ? `<button class="btn btn-primary" onclick="resumeRun()">▶ 계속하기</button>`
+          : `<button class="btn btn-gold" onclick="pauseRun()">⏸ 일시정지</button>`}
+        <button class="btn btn-danger" onclick="handleStop()">■ 종료</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderConfirm(){
+  const typeLabel = state.activityType==='walk' ? '🚶 걷기' : '🏃 달리기';
+  return `
+    ${backBar('세션 종료', 'cancelRunConfirm()')}
+    <div class="center" style="margin-bottom:20px;">
+      <div style="font-size:40px;">🏁</div>
+      <div class="display" style="font-size:22px;">수고했어요</div>
+      <div class="badge" style="margin:6px 0;">${typeLabel}</div>
+      <div class="muted mono-num" style="font-size:15px;">총 시간 · ${fmtClock(state.elapsed)}</div>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div style="font-family:'Anton',sans-serif;font-size:15px;margin-bottom:8px;">거리 (KM)</div>
+      <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="예: 3.2"
+        value="${esc(state.confirmDistance)}" oninput="setConfirmDistance(this.value)" />
+      <div class="msg">${state.manualMode?'직접 입력한 값이에요.':'GPS로 측정된 값이에요. 다르면 수정하세요.'}</div>
+    </div>
+    <button class="btn btn-primary" ${(!state.confirmDistance||parseFloat(state.confirmDistance)<=0||state.saving)?'disabled':''} onclick="handleConfirmSave()">
+      ${state.saving?'저장 중...':'기록 저장'}
+    </button>
+  `;
+}
+
+function renderResult(){
+  const run = state.lastRun; if(!run) return '';
+  const typeLabel = run.type==='walk' ? '🚶 걷기' : '🏃 달리기';
+  const hasMap = run.path && run.path.length>1;
+  return `
+    ${backBar('', 'goHome()')}
+    <div class="center" style="margin-bottom:18px;">
+      <div style="font-size:44px;">🏆</div>
+      <div class="display" style="font-size:24px;color:var(--lime);">훈련 완료!</div>
+      <div class="badge" style="margin-top:6px;">${typeLabel}</div>
+    </div>
+    ${hasMap ? `<div style="margin-bottom:16px;">${mapPlaceholder(run.ts, run.path)}</div>` : ''}
+    <div class="stat-grid">
+      <div class="stat"><div class="label">거리</div><div class="value mono-num">${run.distanceKm.toFixed(2)}<span class="unit"> km</span></div></div>
+      <div class="stat blue"><div class="label">시간</div><div class="value mono-num">${fmtClock(run.durationSec)}</div></div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat gold"><div class="label">평균 페이스</div><div class="value mono-num">${fmtPace(run.avgPaceMinKm)}<span class="unit"> /km</span></div></div>
+      <div class="stat red"><div class="label">평균 속도</div><div class="value mono-num">${run.avgSpeedKmh.toFixed(1)}<span class="unit"> km/h</span></div></div>
+    </div>
+    <button class="btn btn-secondary" style="margin-bottom:10px;" onclick="saveResultImage()">⬇ 이미지로 저장</button>
+    ${state.savedMsg?`<div class="msg center" style="margin-bottom:10px;">${state.savedMsg}</div>`:''}
+    <button class="btn btn-primary" onclick="goHome()">홈으로</button>
+  `;
+}
+
+function openDayDetail(key){
+  state.detailKey = key;
+  state.view = 'dayDetail';
+  render();
+}
+function dailySeriesAscending(){
+  return groupDaily().slice().reverse(); // groupDaily is desc; make ascending for charts
+}
+function renderHistory(){
+  return `
+    ${backBar('기록', "state.view='home'; render();")}
+    <div class="tabs">
+      <div class="tab ${state.historyTab==='daily'?'active':''}" onclick="setHistoryTab('daily')">일간</div>
+      <div class="tab ${state.historyTab==='weekly'?'active':''}" onclick="setHistoryTab('weekly')">주간</div>
+    </div>
+    ${state.historyTab==='daily' ? renderDailyList() : renderWeeklyCharts()}
+  `;
+}
+function renderDailyList(){
+  const list = groupDaily();
+  if(list.length===0) return `<div class="center muted" style="margin-top:40px;">아직 기록이 없어요.<br/>지금 바로 뛰어볼까요? ⚽</div>`;
+  return `<div>
+    ${list.map(g=>{
+      const avgPace = g.dur/60/g.dist, avgSpeed = g.dist/(g.dur/3600);
+      const typeBadge = (g.runCount && g.walkCount) ? `🏃${g.runCount} 🚶${g.walkCount}` : g.walkCount ? `🚶 걷기 ${g.walkCount}` : `🏃 달리기 ${g.runCount}`;
+      const isPending = state.pendingDeleteKey===g.key;
+      return `<div class="hist-item" onclick="openDayDetail('${g.key}')">
+        ${isPending
+          ? `<div class="del-confirm">
+               <span class="yes" onclick="event.stopPropagation(); confirmDeleteGroup('${g.key}')">✔</span>
+               <span class="no" onclick="event.stopPropagation(); askDeleteGroup('${g.key}')">✕</span>
+             </div>`
+          : `<div class="del" onclick="event.stopPropagation(); askDeleteGroup('${g.key}')">✕</div>`}
+        <div class="top">
+          <div class="date">${g.label}</div>
+          <div class="cnt">${typeBadge}</div>
+        </div>
+        <div class="row">
+          <span style="color:var(--lime);">${g.dist.toFixed(2)} km</span>
+          <span style="color:var(--blue);">${fmtClock(g.dur)}</span>
+          <span style="color:var(--gold);">${fmtPace(avgPace)}/km</span>
+          <span style="color:var(--red);">${avgSpeed.toFixed(1)} km/h</span>
+        </div>
+        ${isPending?`<div class="del-hint">삭제하려면 ✔을 눌러 확인해주세요</div>`:''}
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+function renderWeeklyCharts(){
+  const series = dailySeriesAscending();
+  if(series.length===0) return `<div class="center muted" style="margin-top:40px;">아직 기록이 없어요.<br/>지금 바로 뛰어볼까요? ⚽</div>`;
+  const distSeries = series.map(g=>({ label: g.label.slice(5), value: +g.dist.toFixed(2) }));
+  const paceSeries = series.map(g=>({ label: g.label.slice(5), value: +(g.dur/60/g.dist).toFixed(2) }));
+  return `
+    <div class="chart-card">
+      <div class="chart-title">📏 날짜별 거리 (km)</div>
+      ${lineChartSvg(distSeries, {color:'#1FA24A', fmt:(v)=>v.toFixed(1)})}
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">⏱️ 날짜별 평균 페이스 (분/km)</div>
+      ${lineChartSvg(paceSeries, {color:'#B9790C', fmt:(v)=>v.toFixed(1)})}
+    </div>
+  `;
+}
+function renderDayDetail(){
+  const key = state.detailKey;
+  const runsOfDay = state.runs.filter(r=>r.dateISO===key).sort((a,b)=>a.ts-b.ts);
+  if(runsOfDay.length===0){
+    return `${backBar('기록 상세', "state.view='history'; render();")}<div class="center muted" style="margin-top:40px;">삭제된 기록이에요.</div>`;
+  }
+  const totalDist = runsOfDay.reduce((s,r)=>s+r.distanceKm,0);
+  const totalDur = runsOfDay.reduce((s,r)=>s+r.durationSec,0);
+  return `
+    ${backBar(key, "state.view='history'; render();")}
+    <div class="stat-grid">
+      <div class="stat"><div class="label">이 날 총 거리</div><div class="value mono-num">${totalDist.toFixed(2)}<span class="unit"> km</span></div></div>
+      <div class="stat blue"><div class="label">이 날 총 시간</div><div class="value mono-num">${fmtClock(totalDur)}</div></div>
+    </div>
+    ${runsOfDay.map(run=>{
+      const typeLabel = run.type==='walk' ? '🚶 걷기' : '🏃 달리기';
+      const timeLabel = new Date(run.ts).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+      const hasMap = run.path && run.path.length>1;
+      return `
+        <div class="run-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="badge">${typeLabel}</div>
+            <div class="muted" style="font-size:13px;font-weight:600;">${timeLabel}</div>
+          </div>
+          ${hasMap ? mapPlaceholder(run.ts, run.path) : `<div class="card center muted" style="padding:24px 10px;margin-bottom:0;">${run.type==='walk'?'걷기':'GPS'} 경로 데이터가 없어요 (직접 입력 기록)</div>`}
+          <div class="stat-grid" style="margin-top:14px;margin-bottom:10px;">
+            <div class="stat"><div class="label">거리</div><div class="value mono-num">${run.distanceKm.toFixed(2)}<span class="unit"> km</span></div></div>
+            <div class="stat blue"><div class="label">시간</div><div class="value mono-num">${fmtClock(run.durationSec)}</div></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat gold"><div class="label">평균 페이스</div><div class="value mono-num">${fmtPace(run.avgPaceMinKm)}<span class="unit"> /km</span></div></div>
+            <div class="stat red"><div class="label">평균 속도</div><div class="value mono-num">${run.avgSpeedKmh.toFixed(1)}<span class="unit"> km/h</span></div></div>
+          </div>
+          <button class="btn btn-secondary" onclick="saveResultImageByTs(${run.ts})">⬇ 이 기록 이미지로 저장</button>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+function cancelRunConfirm(){
+  goHome();
+}
+
+function render(){
+  const app = document.getElementById('app');
+  let html = '';
+  if(state.view==='authLoading') html = renderAuthLoading();
+  else if(state.view==='login') html = renderLogin();
+  else if(state.view==='home') html = renderHome();
+  else if(state.view==='running') html = renderRunning();
+  else if(state.view==='confirm') html = renderConfirm();
+  else if(state.view==='result') html = renderResult();
+  else if(state.view==='history') html = renderHistory();
+  else if(state.view==='dayDetail') html = renderDayDetail();
+  app.innerHTML = html;
+  initLeafletMaps();
+}
+function renderTick(){
+  // 러닝 화면일 때만 가볍게 다시 그림 (타이머/거리 갱신)
+  if(state.view==='running') render();
+}
+
+/* ============ 초기화 ============ */
+state.runs = loadRuns();
+render();
+</script>
+</body>
+</html>
